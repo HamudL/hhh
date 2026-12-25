@@ -115,7 +115,7 @@ A.gl = {
   QUAD: 'out vec2 v;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);v=p;gl_Position=vec4(p*2.-1.,0.,1.);}',
 };
 A.asset = p => (window.INLINE && window.INLINE[p]) || p;   // the single-file build carries its files along
-A.img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+A.img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; if (/^http/.test(new URL(src, location.href))) i.crossOrigin = 'anonymous'; i.src = src; });   // WebGL refuses pictures a host redirects elsewhere unless they were asked for this way
 A.fitCanvas = (c, max = 2) => {
   const d = Math.min(devicePixelRatio || 1, max), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d);
   if (c.width === w && c.height === h) return false;
