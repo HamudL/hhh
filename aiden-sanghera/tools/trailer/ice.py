@@ -167,4 +167,4 @@ try: im.media_type='MULTI_LAYER_IMAGE'
 except Exception as e: print(e)
 im.file_format='OPEN_EXR_MULTILAYER';im.color_depth='16';im.exr_codec='DWAA'
 sc.render.filepath=D+'r/'+out+'.exr'
-t0=time.time();bpy.ops.render.render(write_still=True);print('TIME',shot,W,H,spp,round(time.time()-t0,1))
+if __name__=='__main__': t0=time.time();bpy.ops.render.render(write_still=True);print('TIME',shot,W,H,spp,round(time.time()-t0,1))

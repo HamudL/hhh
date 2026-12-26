@@ -225,7 +225,7 @@ void main(){vec2 c=v-.5;float r2=dot(c*vec2(uRes.x/uRes.y,1.)*1.2,c*vec2(uRes.x/
 
 class Eng:
     def __init__(s, W, H, scale=1.):
-        s.W, s.H = int(W * scale) // 2 * 2, int(H * scale) // 2 * 2; s.asp = s.W / s.H; s.c = c = moderngl.create_context(standalone=True, backend='egl', require=450); s.P = {}; s.va = {}; s.tcache = {}
+        s.W, s.H = int(W * scale) // 2 * 2, int(H * scale) // 2 * 2; s.asp = s.W / s.H; s.c = c = moderngl.create_context(standalone=True, require=450, **({'backend': 'egl'} if os.name == 'posix' else {})); s.P = {}; s.va = {}; s.tcache = {}
         s.scene_t = s.tex(None, (s.W, s.H), 4, 'f2'); s.depth = c.depth_texture((s.W, s.H)); s.scene = c.framebuffer([s.scene_t], s.depth)
         s.copy = s.tex(None, (s.W, s.H), 4, 'f2', mip=True); s.copyf = c.framebuffer([s.copy]); s.acc = s.tex(None, (s.W, s.H), 4, 'f4'); s.accf = c.framebuffer([s.acc]); s.out_t = c.texture((s.W, s.H), 4, dtype='f1'); s.outf = c.framebuffer([s.out_t])
         s.b = []; w, h = s.W, s.H

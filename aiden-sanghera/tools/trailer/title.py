@@ -64,7 +64,7 @@ for li,L in enumerate(LINES):
             h=cap*fs;letters.append((ch,x+adv/2,base+h/2,adv,h));g=f'L{k:02d}'
             # behind every letter: its own light, big enough to fill it
             a=area(g,(x+adv/2+.12,1.5,base+h*1.05),(x+adv/2,0,base+h*.40),adv*.80,60*fs/size,(.50,.82,1),h*.45)
-            bpy.ops.mesh.primitive_grid_add(x_subdivisions=2,y_subdivisions=2,size=1,location=(x+adv/2,random.uniform(-.05,.08),base+h/2),rotation=(math.pi/2+random.uniform(-.25,.25),random.uniform(-.3,.3),random.uniform(-.2,.2)));v=bpy.context.object;v.scale=(adv*.8,h*.86,1);v.data.materials.append(m4)
+            if not (key.startswith('cold') and ch=='O'): bpy.ops.mesh.primitive_grid_add(x_subdivisions=2,y_subdivisions=2,size=1,location=(x+adv/2,random.uniform(-.05,.08),base+h/2),rotation=(math.pi/2+random.uniform(-.25,.25),random.uniform(-.3,.3),random.uniform(-.2,.2)));v=bpy.context.object;v.scale=(adv*.8,h*.86,1);v.data.materials.append(m4)
             k+=1
         x+=adv
 top=max(z+h/2 for _,_,z,_,h in letters)
@@ -78,12 +78,14 @@ area('key',(full*.55,-3.2,top+1.5),(0,0,top*.4),1.2,60,(.85,.95,1),2)
 area('ember',(-full*.52,-1.5,.35),(0,0,top*.35),.5,46,(1,.24,.05),.7)
 area('sweepl',(-full*.55,-2.4,top*.7),(-full*.1,0,top*.45),.18,55,(.9,.97,1),3)
 area('sweepr',(full*.55,-2.4,top*.7),(full*.1,0,top*.45),.18,55,(.9,.97,1),3)
-# ---- the tiger behind his name, only his eyes and what they light up
-if key.startswith('name'):
-    z=np.load(D+'tiger.npz');V=z['V'];T=z['T'];PIT=math.radians(21 if H>W else 9);CP,SP=math.cos(PIT),math.sin(PIT);K=(full/1700*1.0 if H>W else full/1700*.40);oz=(top*1.02 if H>W else top*.35);oy=2.6 if H>W else 2.4
+# ---- the tiger: behind his name, or one eye waiting far behind the O
+COLD=key.startswith('cold')
+if 1:
+    z=np.load(D+'tiger.npz');V=z['V'];T=z['T'];PIT=0. if COLD else math.radians(21 if H>W else 9);CP,SP=math.cos(PIT),math.sin(PIT);K=(full/1700*1.0 if H>W else full/1700*.40);oz=(top*1.02 if H>W else top*.35);oy=2.6 if H>W else 2.4;ox=0.
+    if COLD: K=1/200;OX,OZ=next((x,z_) for ch,x,z_,w,h in letters if ch=='O');oy=9.4;ox=OX-(866-1140)*K;oz=OZ-(750+1200-881)*K
     def rot(x,y,d): u=1200-y;v=d-200;return x-1140,(u*CP-v*SP),(u*SP+v*CP)      # he looks down at us
-    def Q(x,y,d=0): a,b_,c_=rot(x,y,d);return (a*K,oy-(c_+200)*K,oz+(750+b_)*K)
-    a_,b2,c2=rot(V[:,0],V[:,1],V[:,2]);co_=np.stack([a_*K,oy-(c2+200)*K,oz+(750+b2)*K],1);me=bpy.data.meshes.new('t');me.from_pydata(co_.tolist(),[],T.tolist());me.polygons.foreach_set('use_smooth',np.ones(len(T),bool));tg=link(bpy.data.objects.new('t',me))
+    def Q(x,y,d=0): a,b_,c_=rot(x,y,d);return (ox+a*K,oy-(c_+200)*K,oz+(750+b_)*K)
+    a_,b2,c2=rot(V[:,0],V[:,1],V[:,2]);co_=np.stack([ox+a_*K,oy-(c2+200)*K,oz+(750+b2)*K],1);me=bpy.data.meshes.new('t');me.from_pydata(co_.tolist(),[],T.tolist());me.polygons.foreach_set('use_smooth',np.ones(len(T),bool));tg=link(bpy.data.objects.new('t',me))
     mi,nt=mat('ink');o_=N(nt,'ShaderNodeOutputMaterial');b=N(nt,'ShaderNodeBsdfPrincipled');b.inputs['Base Color'].default_value=(.006,.006,.009,1);b.inputs['Roughness'].default_value=.28;b.inputs['Coat Weight'].default_value=.6;b.inputs['Coat Roughness'].default_value=.08;nt.links.new(b.outputs[0],o_.inputs[0]);me.materials.append(mi)
     me_,nt=mat('iris');o_=N(nt,'ShaderNodeOutputMaterial');em=N(nt,'ShaderNodeEmission');tc=N(nt,'ShaderNodeTexCoord');ln=N(nt,'ShaderNodeVectorMath',operation='LENGTH');nt.links.new(tc.outputs['Object'],ln.inputs[0]);cr=N(nt,'ShaderNodeValToRGB');e=cr.color_ramp.elements;e[0].position=.30;e[0].color=(0,0,0,1);e[1].position=.37;e[1].color=(1,.50,.12,1)
     for p_,c_ in ((.55,(1,.26,.035,1)),(.80,(1,.085,.012,1)),(.93,(.30,.012,.002,1)),(1.0,(.02,.0,.0,1))): q=e.new(p_);q.color=c_
@@ -92,8 +94,10 @@ if key.startswith('name'):
         n=96;a=np.linspace(0,2*np.pi,n,endpoint=False);u,w_=np.cos(a),np.sin(a);w_=np.minimum(w_,.50-.42*u*side)
         me=bpy.data.meshes.new('i');me.from_pydata([(0,0,0)]+[(p,0,q) for p,q in zip(u,w_)],[],[(0,1+i,1+(i+1)%n) for i in range(n)]);o=link(bpy.data.objects.new('i',me));o.location=Q(x,y,412);o.scale=(r*1.1*K,)*3;o.rotation_euler=(PIT,0,0);me.materials.append(me_);o.lightgroup=group('iris')
         l=bpy.data.lights.new('el','POINT');l.energy=420*K*K*1e6/9;l.color=(1,.23,.05);l.shadow_soft_size=50*K;o=link(bpy.data.objects.new('el',l));o.location=Q(x,y,600);o.lightgroup=group('glow');o.visible_camera=False
-    area('tig',(0,oy+3.5,oz+1900*K),Q(1140,1100),full*.7,520*K*K*1e6/9*.6,(.55,.82,1),1.0)
-    area('tigl',(-full*.9,oy-1.5,oz+1300*K),Q(1000,1100),1.0,260*K*K*1e6/9*.6,(.55,.82,1),2.5)
+    if COLD:
+        l=bpy.data.lights.new('og','POINT');l.energy=150;l.color=(1,.25,.05);l.shadow_soft_size=.10;o=link(bpy.data.objects.new('og',l));o.location=(OX,.95,OZ-.05);o.lightgroup=group('og');o.visible_camera=False
+    else: area('tig',(0,oy+3.5,oz+1900*K),Q(1140,1100),full*.7,520*K*K*1e6/9*.6,(.55,.82,1),1.0)
+    if not COLD: area('tigl',(-full*.9,oy-1.5,oz+1300*K),Q(1000,1100),1.0,260*K*K*1e6/9*.6,(.55,.82,1),2.5)
 # ---- camera
 cam=bpy.data.cameras.new('c');co=link(bpy.data.objects.new('c',cam));sc.camera=co;cam.sensor_fit='HORIZONTAL';cam.sensor_width=36
 fill={'cold_v':.84,'cold_h':.80,'name_v':.84,'name_h':.84}[key];cam.lens=34 if H>W else 40;dist=full/fill*cam.lens/36
@@ -102,8 +106,10 @@ co.rotation_euler=(Vector((0,0,look))-co.location).to_track_quat('-Z','Y').to_eu
 vl.use_pass_z=True;vl.cycles.denoising_store_passes=True
 im=sc.render.image_settings;im.media_type='MULTI_LAYER_IMAGE';im.file_format='OPEN_EXR_MULTILAYER';im.color_depth='16';im.exr_codec='DWAA'
 sc.render.filepath=D+'r/'+out+'.exr'
+# for the camera moves
+GEO=dict(full=full,top=top,dist=dist,half=18/cam.lens*H/W,look=look,O=[OX,0,OZ] if COLD else None,eye=list(Q(866,881,412)),eyer=47*1.1*K);GEO['half1']=.50 if H>W else .25;GEO['eyed']=GEO['eyer']/((.17 if H>W else .30)*GEO['half1']);GEO['letters']=letters
 # where the letters land in the picture (0..1), for the edit
 from bpy_extras.object_utils import world_to_camera_view as wc
 bpy.context.view_layer.update();import json
 json.dump([dict(ch=ch,x=wc(sc,co,Vector((x,-.2,z)))[0],y=1-wc(sc,co,Vector((x,-.2,z)))[1],w=wc(sc,co,Vector((x+w/2,-.2,z)))[0]-wc(sc,co,Vector((x-w/2,-.2,z)))[0]) for ch,x,z,w,h in letters],open(D+'r/'+out+'.json','w'))
-t0=time.time();bpy.ops.render.render(write_still=True);print('TIME',key,W,H,spp,round(time.time()-t0,1))
+if __name__=='__main__': t0=time.time();bpy.ops.render.render(write_still=True);print('TIME',key,W,H,spp,round(time.time()-t0,1))
