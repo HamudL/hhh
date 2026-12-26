@@ -14,11 +14,20 @@ const decode = m => {
   const b = atob(m.env), d = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) d[i] = b.charCodeAt(i);
   return { d, fps: m.fps, n: d.length / 3 };
 };
-let loaded = '';
+/* What the song does and when, read from its own envelopes: kicks are jumps in the bass, a drop is the first kick
+   after a long stretch without any. Beats come from the song's bpm if content.js has one. */
+const chart = (m, e) => {
+  const kicks = [], pk = m.peaks || [], n = pk.length, dur = m.dur || 1;
+  if (e) for (let i = 3, last = -1; i < e.n; i++) { const b = e.d[i * 3 + 1], t = i / e.fps; if (b > 90 && e.d[i * 3 - 5] < 52 && t - last > .16) { kicks.push(t); last = t; } }
+  const drops = m.drops || kicks.filter((t, i) => t - (kicks[i - 1] ?? -9) > 7 && t > 5);
+  const lv = pk.map((_, i) => { let v = 0; for (let k = -2; k <= 4; k++) v = Math.max(v, pk[i + k] ?? 0); return v / 99; });
+  return { kicks, drops, dur, period: m.bpm ? 60 / m.bpm : 0, zero: m.beat0 || 0, level: f => lv[Math.min(n - 1, Math.floor(f * n))] ?? .6 };
+};
+let loaded = '', clock = 0;
 P.load = () => {
   const m = P.cur(); if (!m) return;
   const src = A.mediaURL(m.audio);
-  if (loaded !== src) { loaded = src; au.src = src; P.env = decode(m); }
+  if (loaded !== src) { loaded = src; au.src = src; P.env = decode(m); P.chart = chart(m, P.env); }
 };
 P.dur = () => (isFinite(au.duration) && au.duration) || P.cur()?.dur || 0;
 P.play = () => {
@@ -33,7 +42,7 @@ P.seek = f => { P.load(); const d = P.dur(), go = () => { au.currentTime = A.cla
 P.go = (id, f) => { const k = list().findIndex(m => m.id === id); if (k < 0) return; if (k !== P.i) { P.i = k; loaded = ''; P.load(); P.paint(); } if (f != null) P.seek(f); };
 P.skip = d => { const n = list().length; if (n < 2) return; const on = !au.paused; P.i = (P.i + d + n) % n; loaded = ''; P.load(); P.paint(); if (on) P.play(); };
 
-const sync = () => { A.playing = !au.paused && !au.ended; document.body.classList.toggle('playing', A.playing); P.paint(); };
+const sync = () => { const was = A.playing; A.playing = !au.paused && !au.ended; if (was !== A.playing) { clock = au.currentTime; if (A.playing) A.level = Math.max(A.level, .2); A.hit(A.playing ? 'start' : 'stop'); } document.body.classList.toggle('playing', A.playing); P.paint(); };
 ['play', 'playing', 'pause', 'ended'].forEach(e => au.addEventListener(e, sync));
 au.addEventListener('ended', () => { if (list().length > 1) { P.skip(1); P.play(); } });
 P.paint = () => {
@@ -52,6 +61,14 @@ A.onTick(() => {
     const f = (t + .03) * e.fps, i = Math.min(e.n - 2, Math.floor(f)), k = f - i, g = c => A.lerp(e.d[i * 3 + c], e.d[i * 3 + 3 + c], k) / 255;
     if (i >= 0) { A.voice = g(0); A.bass = g(1); A.air = g(2); }
   } else { A.voice *= .85; A.bass *= .85; A.air *= .85; }
+  const c = P.chart;
+  if (A.playing && c) {
+    const from = clock, q = t + .02; clock = q; A.level += (c.level(A.progress) - A.level) * .12;
+    if (q > from && q - from < .5) {                                  // jumping around in the song is not a beat
+      const passed = l => l.some(x => x > from && x <= q);
+      if (passed(c.drops)) A.hit('drop'); else if (passed(c.kicks)) A.hit('kick'); else if (c.period && Math.floor((from - c.zero) / c.period) !== Math.floor((q - c.zero) / c.period)) A.hit('beat');
+    }
+  }
 });
 
 /* ---------- small sounds ---------- */
@@ -78,6 +95,27 @@ const S = A.sound = {
     s.buffer = b; g.gain.value = .16 * vel; s.connect(g);
     if (p) { p.pan.value = i < 3 ? -.5 : .5; g.connect(p).connect(out); } else g.connect(out);
     s.start();
+  },
+  // Ice breaking: a handful of tiny glassy ticks, each one ringing for a few milliseconds.
+  crack(v = .5, pan = 0) {
+    if (!ctx || ctx.state !== 'running' || S.muted || ctx.currentTime - (S.ct || 0) < .045) return;
+    const t = S.ct = ctx.currentTime, sr = ctx.sampleRate;
+    if (!S.cb) S.cb = [0, 1, 2, 3].map(k => {
+      const n = Math.floor(sr * .42), d = new Float32Array(n);
+      for (let j = 0; j < 9 + k * 4; j++) { const at = Math.pow(Math.random(), 2.2) * .3 * sr, f = 1900 + Math.random() * 6400, r = 60 + Math.random() * 190, g = (.25 + Math.random()) * Math.exp(-at / sr * 6); for (let i = 0; i < n - at; i++) { const s = i / sr, a = g * Math.exp(-s * r); if (a < .001) break; d[Math.floor(at) + i] += a * (Math.sin(6.283 * f * s) * .6 + (Math.random() * 2 - 1) * Math.exp(-s * 900)); } }
+      let mx = 0; for (const x of d) mx = Math.max(mx, Math.abs(x)); for (let i = 0; i < n; i++) d[i] /= mx;
+      const b = ctx.createBuffer(1, n, sr); b.copyToChannel(d, 0); return b;
+    });
+    const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.(); s.buffer = S.cb[Math.floor(Math.random() * 4)]; s.playbackRate.value = 1.35 - v * .6 + Math.random() * .2;
+    g.gain.value = .05 + .17 * v; s.connect(g); if (p) { p.pan.value = A.clamp(pan, -1, 1); g.connect(p).connect(out); } else g.connect(out); s.start(t);
+    navigator.vibrate?.(Math.round(4 + v * 14));
+  },
+  // The first freeze: one deep thud with ice running over it.
+  freeze() {
+    if (!ctx || ctx.state !== 'running' || S.muted) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(34, t + .28);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.5, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + .55); o.connect(g).connect(out); o.start(t); o.stop(t + .6);
+    for (let i = 0; i < 5; i++) setTimeout(() => S.crack(.9 - i * .13, Math.random() * 1.6 - .8), i * 58);
   },
   // Point-and-shoot: shutter click, the pop, then the capacitor whining back up.
   flash() {
