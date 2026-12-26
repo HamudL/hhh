@@ -73,7 +73,7 @@ void main(){vec2 p=vec2(v.x,1.-v.y)*uV;float e=min(min(p.x,uV.x-p.x),uV.y-p.y);
 const VS_C = `layout(location=0)in vec4 a;uniform vec2 uV,uJolt;out vec2 w;void main(){w=a.zw;vec2 s=a.xy+uJolt;gl_Position=vec4(s.x/uV.x*2.-1.,1.-s.y/uV.y*2.,0.,1.);}`;
 const FS_C = `in vec2 w;out vec4 o;void main(){float k=w.x,f=fwidth(k);float core=smoothstep(-.35-f,-.35+f,k)*(1.-smoothstep(.75-f,.75+f,k));float a=w.y*mix(.8,1.,core)*clamp((1.-abs(k))/f,0.,1.);o=vec4(mix(vec3(.106,.1,.126),vec3(1.),core)*a,a);}`;
 
-const F = A.shards = { on: false, amount: 0, broken: 0, list: [], dpr: 1.75 };
+const F = A.shards = { on: false, amount: 0, broken: 0, list: [], dpr: 1.5 };
 const R = (a, b) => a + Math.random() * (b - a);
 
 F.init = () => {
