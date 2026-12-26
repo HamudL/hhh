@@ -16,12 +16,16 @@ const A = window.A = {
   now: 0,
   // weather
   outside: null,            // real temperature at the artist's location, null until known
-  base: 6, temp: 6, cold: 0, frost: 0,
+  base: 6, temp: 6, cold: 0,
   // what the song is doing this instant, 0..1
   voice: 0, bass: 0, air: 0, playing: false, progress: 0,
   pointer: { x: innerWidth * .5, y: innerHeight * .45, px: 0, py: 0, seen: false, down: false, t: -9 },
-  ticks: [],
+  level: 0,                 // how loud this part of the song is, slowly moving
+  ticks: [], hits: [], sinceHit: 9,
   onTick(f) { A.ticks.push(f); },
+  // Things that happen in time with the song: start, stop, beat, kick, drop.
+  onHit(f) { A.hits.push(f); },
+  hit(kind, v = 1) { A.sinceHit = 0; for (const f of A.hits) f(kind, v); },
 };
 
 const P = A.pointer;
@@ -38,17 +42,17 @@ addEventListener('touchmove', e => {
 
 A.visible = el => { const r = el.getBoundingClientRect(); return r.bottom > -40 && r.top < innerHeight + 40; };
 
-/* Temperature: starts at what it really is in Karlsruhe, ends at COLDEST when the song does. */
+/* Temperature: starts at what it really is in Karlsruhe, drops below zero the second the song starts and ends at COLDEST. */
 A.COLDEST = -22;
 const root = document.documentElement;
 let shown = '', shownCold = '';
 A.fmtTemp = t => { const r = Math.round(t); return (r < 0 ? '\u2212' + -r : r) + '°'; };
 A.onTick(dt => {
-  const goal = A.playing ? A.lerp(A.base, A.COLDEST, Math.pow(A.progress, .85)) : A.base;
-  const rate = A.playing ? 5 : .9;
+  const goal = A.playing ? A.lerp(Math.min(A.base, -7), A.COLDEST, Math.pow(A.progress, .6)) : A.base;
+  const rate = A.playing ? 11 : 4;
   A.temp += A.clamp(goal - A.temp, -rate * dt, rate * dt);
   A.cold = A.clamp((9 - A.temp) / 31);
-  A.frost = A.clamp(-A.temp / 21);
+  A.sinceHit += dt;
   const s = A.fmtTemp(A.temp), c = (A.cold * 100).toFixed(1) + '%';
   if (s !== shown) { shown = s; A.$$('[data-temp]').forEach(e => { e.textContent = s; }); }
   if (c !== shownCold) { shownCold = c; root.style.setProperty('--cold', c); }
@@ -64,9 +68,22 @@ A.loadWeather = async () => {
   } catch (_) { /* offline or rate limited: the page simply starts at a mild 6° and does not claim it's real */ }
 };
 
+/* If the device can't keep up, draw fewer pixels instead of fewer frames. Some phones are simply capped at 30 frames
+   (battery saver): there a smaller picture wins nothing, so it goes back up and stays there. */
+A.quality = 1;
+const Q = { n: 0, sum: 0, before: 0, done: false };
+const watch = d => {
+  if (Q.done || document.hidden || d <= 0 || d > .25) { Q.n = Q.sum = 0; return; }
+  Q.sum += d; if (++Q.n < 50) return;
+  const avg = Q.sum / Q.n; Q.n = Q.sum = 0;
+  if (Q.before) { if (avg > Q.before * .88) { A.quality = Math.min(1, A.quality / .75); Q.done = true; return; } Q.before = 0; }
+  if (avg > .023 && A.quality > .5) { Q.before = avg; A.quality *= .75; }
+};
+
 /* Frame loop */
 let last = 0;
 const frame = ms => {
+  watch(ms / 1000 - last);
   const t = ms / 1000, dt = Math.min(.05, t - last || .016); last = t; A.now = t;
   for (const f of A.ticks) f(dt, t);
   P.px = P.x; P.py = P.y;
@@ -117,7 +134,7 @@ A.gl = {
 A.asset = p => (window.INLINE && window.INLINE[p]) || p;   // the single-file build carries its files along
 A.img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; if (/^http/.test(new URL(src, location.href))) i.crossOrigin = 'anonymous'; i.src = src; });   // WebGL refuses pictures a host redirects elsewhere unless they were asked for this way
 A.fitCanvas = (c, max = 2) => {
-  const d = Math.min(devicePixelRatio || 1, max), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d);
+  const d = Math.min(devicePixelRatio || 1, max) * A.quality, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d);
   if (c.width === w && c.height === h) return false;
   c.width = w; c.height = h; return true;
 };

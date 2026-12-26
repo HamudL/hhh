@@ -163,7 +163,7 @@ const boot = async () => {
   try { await A.editorRestore?.(); } catch (_) {}
   A.render(); A.ice.init(); A.flash.init(); A.crowd.init(); A.start(); A.loadWeather();
   if (document.fonts?.ready) document.fonts.ready.then(fit);
-  A.tiger.init(); A.frostGlass.init();
+  A.tiger.init(); A.shards.init();
   if (location.hash.length > 1 && !/^#edit$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 };
 document.readyState === 'loading' ? addEventListener('DOMContentLoaded', boot) : setTimeout(boot);

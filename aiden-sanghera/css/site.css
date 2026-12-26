@@ -90,6 +90,12 @@ svg{fill:currentColor;display:block}
 .btn.pale{background:#dfe6e8;color:var(--ink)}
 .btn:disabled{opacity:.6}
 
+/* The ice stands between the page and its words: it covers paper and pictures, never text. */
+#name,.side,.track,.listen,.who,.eight,#blog>*,.ask,#sub-count,.bye,.last,#cap,#shutter,#strip,.hint{z-index:55}
+.track,.listen,.eight,#blog>*{position:relative}
+.ask p,#sub-count,#mail,.last,.hint,#cap{text-shadow:0 0 3px #030304,0 0 7px #030304,0 0 14px #030304}
+.side p,.tip,#who-cap,.facts,.listen p{text-shadow:0 0 2px var(--paper),0 0 3px var(--paper),0 0 4px var(--paper),0 0 6px var(--paper)}
+
 /* sections on paper */
 .pad{padding:clamp(104px,13vh,140px) var(--gut) clamp(20px,3vw,48px)}
 .track{margin-bottom:clamp(40px,6vw,90px)}

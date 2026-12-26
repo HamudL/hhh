@@ -33,7 +33,7 @@ A.melt = {
     if (tw) el.style.fontSize = A.clamp(100 * w / tw * .997, min, max).toFixed(2) + 'px';
   },
 };
-A.restYear = () => A.lerp(2040, SOLID, A.clamp(A.cold * 1.02));
+A.restYear = () => A.lerp(2040, SOLID, A.clamp(A.cold * (A.playing ? 1.35 : 1.02)));
 
 A.onTick(dt => {
   const P = A.pointer, warm = P.seen && (!A.touch || A.now - P.t < 1.2) && !A.reduced, rest = A.restYear();
@@ -48,7 +48,7 @@ A.onTick(dt => {
     for (let i = 0; i < b.L.length; i++) {
       const l = b.L[i]; let goal = b.opt.year ? b.opt.year(i, b.L.length, rest) : rest, k = 2.2;
       if (close) { const d = Math.hypot(P.x - r.left - b.box[i][0], P.y - r.top - b.box[i][1]), h = 1 - A.ss(R * .2, R, d); if (h > 0) { goal = A.lerp(goal, GONE, h); k = 9; } }
-      l.y = A.damp(l.y, goal, goal > l.y ? k : Math.min(k, 2.6), dt);
+      l.y = A.damp(l.y, goal, goal > l.y ? k : A.playing ? 7 : 2.6, dt);
       const y = Math.round(l.y * 2) / 2;
       if (y !== l.drawn) { l.drawn = y; l.s.style.fontVariationSettings = `"YEAR" ${y}`; }
     }
